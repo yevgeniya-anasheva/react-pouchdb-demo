@@ -1,8 +1,7 @@
-import { useMemo } from "react";
 import Button from '@mui/material/Button';
 
-const Table = ({ tableData, deleteCustomer }) => {
-  const data = useMemo(() => tableData ? tableData : [], [tableData]);
+const Table = ({ tableData, deleteCustomer, updateCustomer }) => {
+  const data = tableData ? tableData : [];
 
   return (
     <table className="customer-table">
@@ -51,20 +50,22 @@ const Table = ({ tableData, deleteCustomer }) => {
                 </span>
               </td>
               <td>
-                <Button
-                  onClick={() => deleteCustomer(customer)}
-                  color="error"
-                  style={{
-                    padding: "4px 8px",
-                    backgroundColor: "#dc3545",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "4px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Delete
-                </Button>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <Button
+                    onClick={() => updateCustomer(customer)}
+                    variant="contained"
+                    color="primary"
+                  >
+                    Update
+                  </Button>
+                  <Button
+                    onClick={() => deleteCustomer(customer)}
+                    variant="contained"
+                    color="error"
+                  >
+                    Delete
+                  </Button>
+                </div>
               </td>
             </tr>
           ))}

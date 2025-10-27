@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
@@ -12,27 +12,35 @@ import Table from './Table';
 
 function App() {
   const [data, setData] = useState([]);
-  const [newCustomerID, setNewCustomerID] = useState("");
   const [error, setError] = useState("");
   const [page, setPage] = useState(0);
   const [totalRows, setTotalRows] = useState(0);
   const [open, setOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const handleClickOpen = () => {
+    setIsEditMode(false);
+    setSelectedCustomer(null);
     setOpen(true);
   };
 
   const handleClose = () => {
     setOpen(false);
+    setSelectedCustomer(null);
+    setIsEditMode(false);
+  };
+
+  const handleEditOpen = (customer) => {
+    setSelectedCustomer(customer);
+    setIsEditMode(true);
+    setOpen(true);
   };
 
   const PAGE_SIZE = 25;
 
-  const db = useMemo(() => new PouchDB("telcom"), []);
-  const remoteCouch = useMemo(
-    () => "http://admin:12345@localhost:5984/telcom",
-    []
-  );
+  const db = new PouchDB("telcom");
+  const remoteCouch = "http://admin:12345@localhost:5984/telcom";
 
   async function loadPage(p) {
     try {
@@ -53,38 +61,49 @@ function App() {
     loadPage(page);
   }, [page]);
 
-  async function addCustomer(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const customerID = newCustomerID.trim();
-    if (!customerID) return;
-    const customer = {
-      _id: new Date().toISOString(),
-      customerID,
-      gender: "",
-      SeniorCitizen: 0,
-      Partner: "",
-      Dependents: "",
-      tenure: 0,
-      PhoneService: "",
-      MultipleLines: "",
-      InternetService: "",
-      OnlineSecurity: "",
-      OnlineBackup: "",
-      DeviceProtection: "",
-      TechSupport: "",
-      StreamingTV: "",
-      StreamingMovies: "",
-      Contract: "",
-      PaperlessBilling: "",
-      PaymentMethod: "",
-      MonthlyCharges: 0,
-      TotalCharges: 0,
-      Churn: "",
-      type: "",
-    };
+    const formData = new FormData(e.target);
+    
+    const customer = isEditMode 
+      ? {
+          ...selectedCustomer,
+          customerID: formData.get("customerID") || "",
+          gender: formData.get("Gender") || "",
+          SeniorCitizen: parseInt(formData.get("SeniorCitizen")) || 0,
+          InternetService: formData.get("InternetService") || "",
+          MonthlyCharges: parseFloat(formData.get("MonthlyCharges")) || 0,
+          Churn: formData.get("Churn") || "",
+        }
+      : {
+          _id: new Date().toISOString(),
+          customerID: formData.get("customerID") || "",
+          gender: formData.get("Gender") || "",
+          SeniorCitizen: parseInt(formData.get("SeniorCitizen")) || 0,
+          Partner: "",
+          Dependents: "",
+          tenure: 0,
+          PhoneService: "",
+          MultipleLines: "",
+          InternetService: formData.get("InternetService") || "",
+          OnlineSecurity: "",
+          OnlineBackup: "",
+          DeviceProtection: "",
+          TechSupport: "",
+          StreamingTV: "",
+          StreamingMovies: "",
+          Contract: "",
+          PaperlessBilling: "",
+          PaymentMethod: "",
+          MonthlyCharges: parseFloat(formData.get("MonthlyCharges")) || 0,
+          TotalCharges: 0,
+          Churn: formData.get("Churn") || "",
+          type: "",
+        };
+    
     try {
       await db.put(customer);
-      setNewCustomerID("");
+      handleClose();
       await loadPage(page);
     } catch (e) {
       setError(String(e));
@@ -167,16 +186,20 @@ function App() {
         <Table 
           tableData={data} 
           deleteCustomer={deleteCustomer}
+          updateCustomer={handleEditOpen}
         />
       </div>
 
       <Dialog open={open} onClose={handleClose}>
-        <DialogTitle>New Customer</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Fill out the details below to add a new customer.
-          </DialogContentText>
-          <form onSubmit={addCustomer} id="customer-form">
+        <form onSubmit={handleSubmit}>
+          <DialogTitle>{isEditMode ? "Edit Customer" : "New Customer"}</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              {isEditMode 
+                ? "Update the customer details below." 
+                : "Fill out the details below to add a new customer."
+              }
+            </DialogContentText>
             <div style={{ display: "flex", gap: 8 }}>
               <TextField
                 required
@@ -186,6 +209,7 @@ function App() {
                 label="Customer ID"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.customerID || ""}
               />
               <TextField
                 required
@@ -195,6 +219,7 @@ function App() {
                 label="Gender"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.gender || ""}
               />
             </div>
             <div style={{ display: "flex", gap: 8 }}>
@@ -206,6 +231,7 @@ function App() {
                 label="Senior Citizen"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.SeniorCitizen || 0}
               />
               <TextField
                 required
@@ -215,6 +241,7 @@ function App() {
                 label="Internet Service"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.InternetService || ""}
               />
             </div>
             <div style={{ display: "flex", gap: 8 }}>
@@ -226,6 +253,7 @@ function App() {
                 label="Monthly Charges"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.MonthlyCharges || 0}
               />
               <TextField
                 required
@@ -235,16 +263,15 @@ function App() {
                 label="Churn"
                 fullWidth
                 variant="standard"
+                defaultValue={selectedCustomer?.Churn || ""}
               />
             </div>
-          </form>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button type="submit" form="customer-form">
-            Add
-          </Button>
-        </DialogActions>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleClose}>Cancel</Button>
+            <Button type="submit">{isEditMode ? "Update" : "Add"}</Button>
+          </DialogActions>
+        </form>
       </Dialog>
     </div>
   );
